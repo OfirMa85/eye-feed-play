@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EYE//FEED</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16'/%3E%3Ccircle cx='8' cy='8' r='6' fill='%23d8cdb8'/%3E%3Ccircle cx='8' cy='8' r='3'/%3E%3C/svg%3E">
+<style>
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+#load { position: fixed; inset: 0; background: #000; color: #d8cdb8; font: 13px/1.6 "Cascadia Mono", Consolas, Menlo, monospace; }
+#box { position: absolute; left: 50%; top: 50%; width: 320px; max-width: 80vw; transform: translate(-50%, -50%); }
+#name { display: inline-block; background: #d8cdb8; color: #000; font-size: 24px; line-height: 1.3; padding: 0 9px; }
+#bar { height: 3px; margin: 22px 0 8px; background: #2a2622; }
+#fill { height: 100%; width: 0; background: #d8cdb8; }
+#note { margin-top: 26px; color: #857c6e; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="load"><div id="box">
+  <div id="name">EYE//FEED</div>
+  <div id="bar"><div id="fill"></div></div>
+  <div id="state">downloading</div>
+  <div id="note">116 MB. the first visit takes longer.<br>contains flashing lights.</div>
+</div></div>
+<script src="prewarm.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const stop = text => { $('bar').hidden = $('note').hidden = true; $('state').textContent = text; $('state').style.marginTop = '22px'; };
+const phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+
+if (phone) stop('needs a computer with a mouse and keyboard.');
+else if (!document.createElement('canvas').getContext('webgl2')) stop('this browser has no WebGL 2. try Chrome or Edge.');
+else {
+  let loaded = 0, ready = 0;
+  const show = () => {
+    $('fill').style.width = 50 * (loaded + ready) + '%';
+    $('state').textContent = loaded < 0.9 ? 'downloading ' + Math.round(loaded / 0.9 * 100) + '%' : ready < 1 ? 'preparing shaders ' + Math.round(ready * 100) + '%' : 'starting';
+  };
+  const shaders = prewarm((n, of) => { ready = n / of; show(); }).then(() => { ready = 1; show(); });
+  const config = {
+    dataUrl: 'Build/game.data.unityweb', frameworkUrl: 'Build/game.framework.js.unityweb', codeUrl: 'Build/game.wasm.unityweb',
+    streamingAssetsUrl: 'StreamingAssets', companyName: 'Nebula', productName: 'EYE-FEED', productVersion: '0.1.0',
+    devicePixelRatio: 1,              // a 4K laptop screen must not cost four times the pixels
+    autoSyncPersistentDataPath: true, // keeps settings between visits
+    showBanner: (text, type) => (type === 'error' ? console.error : console.warn)(text),
+    preRun: [module => { module.addRunDependency('shaders'); shaders.then(() => module.removeRunDependency('shaders')); }],
+    onQuit: () => location.reload(), // QUIT goes back to the start: a page cannot close itself
+  };
+  const script = document.createElement('script');
+  script.src = 'Build/game.loader.js';
+  script.onerror = () => stop('the game did not download. reload the page.');
+  script.onload = () => createUnityInstance($('unity-canvas'), config, p => { loaded = p; show(); })
+    .then(() => { $('load').remove(); $('unity-canvas').focus(); })
+    .catch(e => { console.error(e); stop('the game did not start. reload the page.'); });
+  document.body.appendChild(script);
+}
+</script>
+</body>
+</html>
